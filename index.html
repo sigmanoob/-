@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>固起手感模擬器V0.16</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #131c2e;
+    --border: #26344f;
+    --text: #eef2f7;
+    --muted: #93a4c3;
+    --red: #dc2626;
+    --red-dark: #991b1b;
+    --yellow: #eab308;
+    --yellow-dark: #a16207;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --cyan: #06b6d4;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    touch-action: manipulation;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    max-width: 540px;
+    margin: 0 auto;
+    position: relative;
+  }
+  #viewport {
+    position: relative;
+    flex: 1 1 58%;
+    min-height: 220px;
+    background: #0d1628;
+    overflow: hidden;
+    border-bottom: 2px solid var(--border);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #hud {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .pill {
+    background: rgba(11, 18, 32, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 10px;
+    padding: 3px 7px;
+    font-size: 11px;
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    pointer-events: auto;
+    white-space: nowrap;
+  }
+  .compass {
+    color: #facc15;
+    font-weight: 700;
+  }
+  .stat-val {
+    font-weight: 700;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-val.bad { color: #f87171; }
+  .stat-val.ok { color: #4ade80; }
+  .btn-chip {
+    background: rgba(30, 41, 59, 0.92);
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .btn-chip.active {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  .btn-chip.exam {
+    background: #7c2d12;
+    border-color: #fb923c;
+    color: #ffedd5;
+  }
+  #cp-bar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .cp-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 9px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #1e293b;
+    color: #64748b;
+    border: 1px solid #334155;
+  }
+  .cp-dot.done {
+    background: #15803d;
+    color: #fff;
+    border-color: #4ade80;
+  }
+  .cp-dot.curr {
+    background: #0284c7;
+    color: #fff;
+    border-color: #7dd3fc;
+  }
+  #sling-banner {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #f59e0b;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 8px;
+    pointer-events: none;
+    z-index: 6;
+  }
+  #sling-banner.taut {
+    border-color: #22c55e;
+    color: #bbf7d0;
+  }
+  #toast {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(185, 28, 28, 0.94);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid #fca5a5;
+    z-index: 10;
+    pointer-events: none;
+    display: none;
+    max-width: 92%;
+    text-align: center;
+  }
+  #toast.info {
+    background: rgba(21, 128, 61, 0.94);
+    border-color: #86efac;
+  }
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: rgba(220, 38, 38, 0.35);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+    z-index: 4;
+  }
+  #controls {
+    flex: 0 0 42%;
+    background: var(--panel);
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ctrl-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .grid-6 {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    flex: 1;
+  }
+  .p-btn {
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+    transition: transform 0.05s, filter 0.05s;
+    padding: 4px 2px;
+    touch-action: none;
+  }
+  .p-btn .arr { font-size: 15px; line-height: 1; }
+  .p-btn.fast {
+    background: linear-gradient(180deg, #ef4444, var(--red));
+    border: 1px solid #fca5a5;
+  }
+  .p-btn.slow {
+    background: linear-gradient(180deg, #facc15, var(--yellow));
+    color: #111827;
+    border: 1px solid #fef08a;
+  }
+  .p-btn.active {
+    transform: translateY(2px);
+    filter: brightness(1.22);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  }
+  .util-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1.2fr 1fr;
+    gap: 5px;
+    height: 40px;
+  }
+  .u-btn {
+    border: 1px solid #475569;
+    border-radius: 10px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .u-btn.estop {
+    background: linear-gradient(180deg, #dc2626, #7f1d1d);
+    border-color: #f87171;
+    color: #fff;
+  }
+  .u-btn.reset {
+    background: linear-gradient(180deg, #2563eb, #1e3a8a);
+    border-color: #93c5fd;
+  }
+  .u-btn.lock-on {
+    background: linear-gradient(180deg, #0891b2, #155e75);
+    border-color: #67e8f9;
+  }
+  .u-btn.active {
+    filter: brightness(1.25);
+    transform: translateY(1px);
+  }
+  #drawer {
+    position: absolute;
+    top: 48px;
+    right: 6px;
+    width: 245px;
+    background: rgba(15, 23, 42, 0.97);
+    border: 1px solid #475569;
+    border-radius: 12px;
+    padding: 10px;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  #drawer.open { display: flex; }
+  .drawer-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .drawer-row label {
+    display: flex;
+    justify-content: space-between;
+    color: #cbd5e1;
+    font-weight: 700;
+  }
+  .drawer-btn {
+    border: 1px solid #60a5fa;
+    background: #1d4ed8;
+    color: #fff;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .drawer-btn.secondary {
+    background: #334155;
+    border-color: #64748b;
+  }
+  #modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 16px;
+  }
+  #modal.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 360px;
+    background: #0f172a;
+    border: 2px solid #475569;
+    border-radius: 16px;
+    padding: 18px;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 85dvh;
+    overflow-y: auto;
+  }
+  .modal-card.fail { border-color: #ef4444; }
+  .modal-card.pass { border-color: #22c55e; }
+  .modal-title {
+    font-size: 20px;
+    font-weight: 900;
+    text-align: center;
+  }
+  .modal-card.fail .modal-title { color: #f87171; }
+  .modal-card.pass .modal-title { color: #4ade80; }
+  .log-box {
+    background: #020617;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 12px;
+    max-height: 180px;
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+  .modal-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 800;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+  }
+  .modal-btn:disabled {
+    background: #475569;
+    color: #cbd5e1;
+    cursor: not-allowed;
+  }
+  .blind-hide { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <canvas id="c"></canvas>
+    <div id="flash"></div>
+
+    <div id="hud">
+      <div class="hud-row">
+        <div class="pill" id="stat-pill">
+          <span class="compass">北 N↑</span>
+          <span>扣分 <span id="h-pen" class="stat-val ok">0/20</span></span>
+          <span>高 <span id="h-alt" class="stat-val">0cm</span></span>
+          <span>角 <span id="h-ang" class="stat-val">0.0°</span></span>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button id="btn-mode" class="btn-chip">訓練模式</button>
+          <button id="btn-view" class="btn-chip active">人眼</button>
+          <button id="btn-set" class="btn-chip">⚙ 設定</button>
+        </div>
+      </div>
+      <div class="hud-row" id="cp-row">
+        <div class="pill" style="padding:3px 6px;">
+          <span id="h-target" style="font-weight:800;color:#fde047;">目標: A (1/8)</span>
+          <div id="cp-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sling-banner">吊索：鬆弛（請緩上拉緊）</div>
+    <div id="toast"></div>
+
+    <div id="drawer">
+      <div style="font-weight:800;color:#38bdf8;font-size:13px;">固起手感模擬器V0.16 設定</div>
+      <div class="drawer-row">
+        <label><span>按鍵反應延遲</span><span id="delay-val">100 ms</span></label>
+        <input id="delay-range" type="range" min="0" max="1000" step="50" value="100" />
+      </div>
+      <div class="drawer-row">
+        <button id="btn-mode-drawer" class="drawer-btn secondary">切換：實戰模式（隱藏輔助）</button>
+      </div>
+      <div class="drawer-row">
+        <button id="btn-dl" class="drawer-btn">📥 下載 HTML 檔 (index.html)</button>
+      </div>
+      <button id="btn-close-drawer" class="drawer-btn secondary">關閉選單</button>
+    </div>
+
+    <div id="modal">
+      <div id="modal-card" class="modal-card">
+        <div id="modal-title" class="modal-title">結算</div>
+        <div id="modal-sub" style="text-align:center;font-size:13px;color:#cbd5e1;"></div>
+        <div id="modal-logs" class="log-box"></div>
+        <button id="modal-close" class="modal-btn">進行下一輪</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-meta">
+      <span>◀西 / 東▶</span>
+      <span id="cmd-status">指令：待命</span>
+      <span>↑北/南↓ ｜ ▲升/降▼</span>
+    </div>
+
+    <div class="grid-6">
+      <button class="p-btn fast" data-cmd="W" data-fast="1"><span class="arr">←</span><span>西急</span></button>
+      <button class="p-btn fast" data-cmd="E" data-fast="1"><span class="arr">→</span><span>東急</span></button>
+      <button class="p-btn fast" data-cmd="N" data-fast="1"><span class="arr">↑</span><span>北急</span></button>
+      <button class="p-btn fast" data-cmd="S" data-fast="1"><span class="arr">↓</span><span>南急</span></button>
+      <button class="p-btn fast" data-cmd="U" data-fast="1"><span class="arr">▲</span><span>升急</span></button>
+      <button class="p-btn fast" data-cmd="D" data-fast="1"><span class="arr">▼</span><span>降急</span></button>
+    </div>
+
+    <div class="grid-6">
+      <button class="p-btn slow" data-cmd="W" data-fast="0"><span class="arr">←</span><span>西緩</span></button>
+      <button class="p-btn slow" data-cmd="E" data-fast="0"><span class="arr">→</span><span>東緩</span></button>
+      <button class="p-btn slow" data-cmd="N" data-fast="0"><span class="arr">↑</span><span>北緩</span></button>
+      <button class="p-btn slow" data-cmd="S" data-fast="0"><span class="arr">↓</span><span>南緩</span></button>
+      <button class="p-btn slow" data-cmd="U" data-fast="0"><span class="arr">▲</span><span>升緩</span></button>
+      <button class="p-btn slow" data-cmd="D" data-fast="0"><span class="arr">▼</span><span>降緩</span></button>
+    </div>
+
+    <div class="util-row">
+      <button class="u-btn" id="btn-walk-w">西走</button>
+      <button class="u-btn" id="btn-walk-e">東走</button>
+      <button class="u-btn lock-on" id="btn-lock">🔒 鎖定</button>
+      <button class="u-btn estop" id="btn-estop">急停</button>
+      <button class="u-btn reset" id="btn-reset">重置</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const viewport = document.getElementById('viewport');
+
+  // ===== 常數與物理參數 =====
+  const FIELD_W = 23.0;        // 東西向淨寬
+  const FIELD_D = 13.0;        // 南北向淨深
+  const RAIL_Y = 8.5;          // 天車軌道高度 (+3m 拉高)
+  const ANCHOR_Y = 8.2;        // 小車鋼索錨點高度
+  const MAX_SPEED_FAST = 0.75; // 急：0.75 m/s 上限
+  const MAX_SPEED_SLOW = 0.25; // 緩：0.25 m/s
+  const ACCEL = 0.6;           // 啟動加速度 0.6 m/s^2
+  const LOAD_R = 0.40;         // 圓筒直徑 80cm => 半徑 0.40m
+  const LOAD_H = 0.70;         // 圓筒高度 70cm
+  const SLING_TAUT_ZONE = 0.22;// 放鬆的拉緊判定區間 (m)
+  const TAUT_GRACE_SEC = 0.25; // 接觸拉緊時 0.25 秒放開緩衝
+  const TAUT_HOLD_SEC = 2.0;   // 起吊前需拉緊停止 2 秒
+  const PAUSE_30CM_SEC = 1.0;  // 30cm 檢點需停止 1 秒
+  const E_REF_HEIGHT = 2.0;    // E 點測高基準 2.00m
+  const A_REF_HEIGHT = 1.0;    // A 點測高基準 1.00m
+  const PENALTY_LIMIT = 20;    // 扣分上限 20 分
+
+  // 23x13 路線幾何：除 F->G->S 斜率東西3:南北2 (dx=6, dz=4) 外皆為 0/90/45 度
+  // 座標系：+X 東, -X 西, +Z 南, -Z 北, +Y 上
+  const TRACK_PTS = [
+    { x: 9.0,  z: 0.0  }, // S (起/終點)
+    { x: 9.0,  z: 4.0  }, // 東南角
+    { x: 5.0,  z: 4.0  }, // 往西過 A (A 位於 x=7.0 離轉角2m)
+    { x: 1.0,  z: 0.0  }, // 45° 往西北至 B 區上方
+    { x: -1.0, z: 0.0  }, // 過 B
+    { x: -4.0, z: 3.0  }, // 45° 往西南至 R1.0 彎
+    { x: -5.0, z: 3.0  }, // 彎底
+    { x: -8.0, z: 0.0  }, // 45° 往西北經 C 通道
+    { x: -8.0, z: -4.0 }, // 往北經 D 至西北角
+    { x: 3.0,  z: -4.0 }, // 往東經 E 至 F
+    { x: 6.0,  z: -2.0 }, // 3:2 斜段經 G
+    { x: 9.0,  z: 0.0  }  // 回到 S
+  ];
+
+  // Checkpoint 定義 (A 點離東南轉角 2m => x=7.0；G 點無立柱)
+  const CHECKPOINTS = [
+    { id: 'S', x: 9.0,  z: 0.0,  r: 0.9,  ref: null },
+    { id: 'A', x: 7.0,  z: 4.0,  r: 1.05, ref: A_REF_HEIGHT, label: '1.0m' },
+    { id: 'B', x: 0.0,  z: 0.0,  r: 1.05, ref: null },
+    { id: 'C', x: -6.5, z: 1.5,  r: 1.15, ref: null },
+    { id: 'D', x: -8.0, z: -1.5, r: 1.05, ref: null },
+    { id: 'E', x: -4.5, z: -4.0, r: 1.05, ref: E_REF_HEIGHT, label: '2.0m' },
+    { id: 'F', x: 3.0,  z: -4.0, r: 1.05, ref: null },
+    { id: 'G', x: 6.0,  z: -2.0, r: 1.05, ref: null },
+    { id: 'S', x: 9.0,  z: 0.0,  r: 0.9,  ref: null, final: true }
+  ];
+
+  // 障礙物 (G 點立柱已刪除；所有字母牌絕不加入 colliders)
+  const CROSSBARS = [
+    { id: 'B橫桿', x: 0.0,  z: 0.0,  w: 0.14, d: 1.50, h: 2.0, pen: 5, along: 'Z' },
+    { id: 'D橫桿', x: -8.0, z: -1.5, w: 1.50, d: 0.14, h: 2.2, pen: 5, along: 'X' },
+    { id: 'F橫桿', x: 3.0,  z: -4.0, w: 0.14, d: 1.50, h: 3.2, pen: 5, along: 'Z' }
+  ];
+  const POSTS = [
+    { id: 'A基準竿', x: 7.0, z: 4.8, h: 1.0, pen: 5, refOnly: true }
+  ];
+  // C 點鐵絲網 (順時針行進從 B 往 D，即西北方向；左=西南側扣10、右=東北側扣5)
+  const FENCES = [
+    { id: 'C左側鐵網', x1: -6.0, z1: 0.1, x2: -8.1, z2: 2.2, pen: 10, side: 'L' },
+    { id: 'C右側鐵網', x1: -5.0, z1: 1.1, x2: -7.1, z2: 3.2, pen: 5,  side: 'R' }
+  ];
+
+  // ===== 狀態 =====
+  let state = {
+    trolleyX: 9.0,
+    trolleyZ: 0.0,
+    vx: 0, vz: 0, vy: 0,
+    // cablePull: 0 => 最鬆弛 (離地0cm)，SLING_TAUT_ZONE => 剛好拉緊 (離地0cm)，>SLING_TAUT_ZONE => 起吊高度 = cablePull - SLING_TAUT_ZONE
+    cablePull: 0.0,
+    ax: 0, az: 0, vax: 0, vaz: 0, // 雙軸擺角 (rad)
+    slingState: 'slack', // 'slack' | 'grace' | 'taut' | 'ok'
+    graceTimer: 0,
+    tautHoldTimer: 0,
+    tautViolationDone: false,
+    pause30Timer: 0,
+    pause30DoneUp: false,
+    pause30DoneDown: false,
+    in30ZonePrev: false,
+    cpIndex: 1, // 0=S已完成，下一個目標 1=A
+    penalties: 0,
+    logs: [],
+    hitCooldown: {},
+    gradedA: false,
+    gradedE: false,
+    mode: 'train', // 'train' | 'exam'
+    view: 'eye',   // 'eye' | '3d' | 'top'
+    lockTarget: true,
+    opX: 9.0,
+    opZ: 8.5,
+    delayMs: 100,
+    cmdQueue: [],
+    activeRaw: { W:0, E:0, N:0, S:0, U:0, D:0 },
+    appliedCmd: { W:0, E:0, N:0, S:0, U:0, D:0 },
+    walkW: false, walkE: false,
+    estop: false,
+    finished: false,
+    flashTimer: 0,
+    toastTimer: 0
+  };
+
+  let modalLockTimer = 0;
+
+  // ===== DOM =====
+  const hPen = document.getElementById('h-pen');
+  const hAlt = document.getElementById('h-alt');
+  const hAng = document.getElementById('h-ang');
+  const hTarget = document.getElementById('h-target');
+  const cpBar = document.getElementById('cp-bar');
+  const statPill = document.getElementById('stat-pill');
+  const cpRow = document.getElementById('cp-row');
+  const slingBanner = document.getElementById('sling-banner');
+  const toastEl = document.getElementById('toast');
+  const flashEl = document.getElementById('flash');
+  const cmdStatus = document.getElementById('cmd-status');
+  const btnMode = document.getElementById('btn-mode');
+  const btnModeDrawer = document.getElementById('btn-mode-drawer');
+  const btnView = document.getElementById('btn-view');
+  const btnLock = document.getElementById('btn-lock');
+  const drawer = document.getElementById('drawer');
+  const delayRange = document.getElementById('delay-range');
+  const delayVal = document.getElementById('delay-val');
+  const modal = document.getElementById('modal');
+  const modalCard = document.getElementById('modal-card');
+  const modalTitle = document.getElementById('modal-title');
+  const modalSub = document.getElementById('modal-sub');
+  const modalLogs = document.getElementById('modal-logs');
+  const modalClose = document.getElementById('modal-close');
+
+  function safeAudioBeep(freq, dur) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window._ac) window._ac = new AC();
+      const ac = window._ac;
+      if (ac.state === 'suspended') ac.resume();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.05;
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function showToast(msg, isInfo = false) {
+    if (state.mode === 'exam') return;
+    toastEl.textContent = msg;
+    toastEl.className = isInfo ? 'info' : '';
+    toastEl.style.display = 'block';
+    state.toastTimer = 2.2;
+  }
+
+  function addPenalty(pts, reason, forceFail = false) {
+    state.penalties += pts;
+    const tag = pts > 0 ? `(-${pts}分)` : '';
+    state.logs.push(`${reason} ${tag}`);
+    if (state.mode === 'train') {
+      state.flashTimer = 0.25;
+      showToast(`扣 ${pts} 分：${reason}`, false);
+      safeAudioBeep(220, 0.16);
+      return; // 訓練模式不終止，只扣分
+    }
+    if (forceFail || state.penalties >= PENALTY_LIMIT) {
+      triggerEnd(false, reason);
+    }
+  }
+
+  function triggerEnd(pass, reason) {
+    if (state.finished) return;
+    state.finished = true;
+    state.appliedCmd = { W:0, E:0, N:0, S:0, U:0, D:0 };
+    state.activeRaw = { W:0, E:0, N:0, S:0, U:0, D:0 };
+    modalCard.className = 'modal-card ' + (pass ? 'pass' : 'fail');
+    modalTitle.textContent = pass ? '🎉 檢定通關' : '❌ 不及格';
+    modalSub.textContent = pass
+      ? `總扣分：${state.penalties} / ${PENALTY_LIMIT} 分`
+      : `原因：${reason}（總扣分：${state.penalties} / ${PENALTY_LIMIT}）`;
+    modalLogs.innerHTML = state.logs.length
+      ? state.logs.map(l => `<div>• ${l}</div>`).join('')
+      : '<div>無扣分紀錄，完美操作！</div>';
+    modal.classList.add('open');
+
+    if (!pass && state.mode === 'exam') {
+      modalLockTimer = 5.0;
+      modalClose.disabled = true;
+      modalClose.textContent = '請稍候 (5s)';
+    } else {
+      modalLockTimer = 0;
+      modalClose.disabled = false;
+      modalClose.textContent = '進行下一輪';
+    }
+  }
+
+  function resetAll() {
+    const keepMode = state.mode;
+    const keepView = state.view;
+    const keepLock = state.lockTarget;
+    const keepDelay = state.delayMs;
+    state = {
+      trolleyX: 9.0, trolleyZ: 0.0,
+      vx: 0, vz: 0, vy: 0,
+      cablePull: 0.0,
+      ax: 0, az: 0, vax: 0, vaz: 0,
+      slingState: 'slack',
+      graceTimer: 0,
+      tautHoldTimer: 0,
+      tautViolationDone: false,
+      pause30Timer: 0,
+      pause30DoneUp: false,
+      pause30DoneDown: false,
+      in30ZonePrev: false,
+      cpIndex: 1,
+      penalties: 0,
+      logs: [],
+      hitCooldown: {},
+      gradedA: false,
+      gradedE: false,
+      mode: keepMode,
+      view: keepView,
+      lockTarget: keepLock,
+      opX: 9.0,
+      opZ: 8.5,
+      delayMs: keepDelay,
+      cmdQueue: [],
+      activeRaw: { W:0, E:0, N:0, S:0, U:0, D:0 },
+      appliedCmd: { W:0, E:0, N:0, S:0, U:0, D:0 },
+      walkW: false, walkE: false,
+      estop: false,
+      finished: false,
+      flashTimer: 0,
+      toastTimer: 0
+    };
+    modal.classList.remove('open');
+    renderCpBar();
+    updateModeUI();
+  }
+
+  function updateModeUI() {
+    const exam = state.mode === 'exam';
+    btnMode.textContent = exam ? '實戰模式' : '訓練模式';
+    btnMode.className = exam ? 'btn-chip exam' : 'btn-chip';
+    btnModeDrawer.textContent = exam ? '切換：訓練模式（顯示輔助）' : '切換：實戰模式（隱藏輔助）';
+    statPill.classList.toggle('blind-hide', exam);
+    cpRow.classList.toggle('blind-hide', exam);
+    slingBanner.classList.toggle('blind-hide', exam);
+    if (exam) toastEl.style.display = 'none';
+  }
+
+  function renderCpBar() {
+    cpBar.innerHTML = CHECKPOINTS.map((cp, i) => {
+      let cls = 'cp-dot';
+      if (i < state.cpIndex) cls += ' done';
+      else if (i === state.cpIndex) cls += ' curr';
+      return `<span class="${cls}">${cp.id}</span>`;
+    }).join('');
+    if (state.cpIndex < CHECKPOINTS.length) {
+      hTarget.textContent = `目標: ${CHECKPOINTS[state.cpIndex].id} (${state.cpIndex}/8)`;
+    } else {
+      hTarget.textContent = '已完成';
+    }
+  }
+
+  // ===== 輸入延遲佇列 =====
+  function pushCmdChange(cmd, speedLevel) {
+    state.activeRaw[cmd] = speedLevel;
+    state.cmdQueue.push({
+      t: performance.now() + state.delayMs,
+      cmd, val: speedLevel
+    });
+  }
+
+  document.querySelectorAll('.p-btn').forEach(btn => {
+    const cmd = btn.dataset.cmd;
+    const fast = btn.dataset.fast === '1' ? 2 : 1;
+    const onDown = (e) => {
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      btn.classList.add('active');
+      state.estop = false;
+      pushCmdChange(cmd, fast);
+    };
+    const onUp = (e) => {
+      e.preventDefault();
+      btn.classList.remove('active');
+      pushCmdChange(cmd, 0);
+    };
+    btn.addEventListener('pointerdown', onDown);
+    btn.addEventListener('pointerup', onUp);
+    btn.addEventListener('pointercancel', onUp);
+    btn.addEventListener('pointerleave', onUp);
+  });
+
+  const bindHold = (el, key) => {
+    const on = (e) => { e.preventDefault(); state[key] = true; el.classList.add('active'); };
+    const off = (e) => { e.preventDefault(); state[key] = false; el.classList.remove('active'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+  };
+  bindHold(document.getElementById('btn-walk-w'), 'walkW');
+  bindHold(document.getElementById('btn-walk-e'), 'walkE');
+
+  document.getElementById('btn-estop').addEventListener('click', () => {
+    state.estop = true;
+    state.vx = 0; state.vz = 0; state.vy = 0;
+    state.cmdQueue = [];
+    state.appliedCmd = { W:0, E:0, N:0, S:0, U:0, D:0 };
+    cmdStatus.textContent = '指令：急停煞車！';
+    safeAudioBeep(160, 0.25);
+  });
+  document.getElementById('btn-reset').addEventListener('click', resetAll);
+  btnLock.addEventListener('click', () => {
+    state.lockTarget = !state.lockTarget;
+    btnLock.textContent = state.lockTarget ? '🔒 鎖定' : '🔓 自由';
+    btnLock.classList.toggle('lock-on', state.lockTarget);
+  });
+  btnView.addEventListener('click', () => {
+    const order = ['eye', '3d', 'top'];
+    const names = { eye: '人眼', '3d': '3D', top: '俯視' };
+    state.view = order[(order.indexOf(state.view) + 1) % order.length];
+    btnView.textContent = names[state.view];
+  });
+  const toggleMode = () => {
+    state.mode = state.mode === 'train' ? 'exam' : 'train';
+    updateModeUI();
+  };
+  btnMode.addEventListener('click', toggleMode);
+  btnModeDrawer.addEventListener('click', toggleMode);
+  document.getElementById('btn-set').addEventListener('click', () => drawer.classList.toggle('open'));
+  document.getElementById('btn-close-drawer').addEventListener('click', () => drawer.classList.remove('open'));
+  delayRange.addEventListener('input', () => {
+    state.delayMs = Number(delayRange.value);
+    delayVal.textContent = `${state.delayMs} ms`;
+  });
+  modalClose.addEventListener('click', () => {
+    if (modalLockTimer > 0) return;
+    resetAll();
+  });
+
+  // 下載純英文 index.html
+  document.getElementById('btn-dl').addEventListener('click', () => {
+    try {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    } catch (e) {
+      alert('若手機內建視窗阻擋下載，請改用 Safari 開啟或直接複製程式碼至 GitHub。');
+    }
+  });
+
+  // ===== 物理更新 =====
+  function getLoadPos() {
+    const liftY = Math.max(0, state.cablePull - SLING_TAUT_ZONE);
+    const cableLen = Math.max(0.8, ANCHOR_Y - (liftY + LOAD_H));
+    const lx = state.trolleyX + Math.sin(state.ax) * cableLen;
+    const lz = state.trolleyZ + Math.sin(state.az) * cableLen;
+    return { x: lx, y: liftY, z: lz, cableLen };
+  }
+
+  function pointToSegDist(px, pz, x1, z1, x2, z2) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const lenSq = dx * dx + dz * dz || 1;
+    let t = ((px - x1) * dx + (pz - z1) * dz) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t * dx, cz = z1 + t * dz;
+    return Math.hypot(px - cx, pz - cz);
+  }
+
+  function updatePhysics(dt) {
+    if (modalLockTimer > 0) {
+      modalLockTimer = Math.max(0, modalLockTimer - dt);
+      if (modalLockTimer > 0) {
+        modalClose.textContent = `請稍候 (${Math.ceil(modalLockTimer)}s)`;
+        modalClose.disabled = true;
+      } else {
+        modalClose.textContent = '進行下一輪';
+        modalClose.disabled = false;
+      }
+    }
+    if (state.toastTimer > 0) {
+      state.toastTimer -= dt;
+      if (state.toastTimer <= 0) toastEl.style.display = 'none';
+    }
+    if (state.flashTimer > 0) {
+      state.flashTimer -= dt;
+      flashEl.style.opacity = state.flashTimer > 0 ? '1' : '0';
+    }
+    if (state.finished) return;
+
+    // 處理延遲佇列
+    const now = performance.now();
+    while (state.cmdQueue.length && state.cmdQueue[0].t <= now) {
+      const item = state.cmdQueue.shift();
+      state.appliedCmd[item.cmd] = item.val;
+    }
+
+    // 操作員沿運轉道路走動
+    if (state.walkW) state.opX = Math.max(-11.0, state.opX - 3.2 * dt);
+    if (state.walkE) state.opX = Math.min(11.0, state.opX + 3.2 * dt);
+
+    const c = state.appliedCmd;
+    const spd = (v) => v === 2 ? MAX_SPEED_FAST : (v === 1 ? MAX_SPEED_SLOW : 0);
+    let tx = (c.E ? spd(c.E) : 0) - (c.W ? spd(c.W) : 0);
+    let tz = (c.S ? spd(c.S) : 0) - (c.N ? spd(c.N) : 0);
+    let ty = (c.U ? spd(c.U) : 0) - (c.D ? spd(c.D) : 0);
+
+    // 0.25s 拉緊緩衝內，緩上不作動
+    if (state.slingState === 'grace' && ty > 0 && c.U === 1) {
+      ty = 0;
+    }
+
+    if (state.estop) { tx = 0; tz = 0; ty = 0; }
+
+    // 顯示指令文字
+    const parts = [];
+    if (c.W) parts.push(c.W === 2 ? '西急' : '西緩');
+    if (c.E) parts.push(c.E === 2 ? '東急' : '東緩');
+    if (c.N) parts.push(c.N === 2 ? '北急' : '北緩');
+    if (c.S) parts.push(c.S === 2 ? '南急' : '南緩');
+    if (c.U) parts.push(c.U === 2 ? '升急' : '升緩');
+    if (c.D) parts.push(c.D === 2 ? '降急' : '降緩');
+    cmdStatus.textContent = state.estop ? '指令：急停' : `指令：${parts.length ? parts.join('+') : '待命'}`;
+
+    // 加速度 0.6 m/s^2
+    const ramp = (cur, target) => {
+      const diff = target - cur;
+      const step = ACCEL * dt;
+      return Math.abs(diff) <= step ? target : cur + Math.sign(diff) * step;
+    };
+    const prevVx = state.vx, prevVz = state.vz;
+    state.vx = ramp(state.vx, tx);
+    state.vz = ramp(state.vz, tz);
+    state.vy = ramp(state.vy, ty);
+
+    state.trolleyX = Math.max(-10.5, Math.min(10.5, state.trolleyX + state.vx * dt));
+    state.trolleyZ = Math.max(-5.5, Math.min(5.5, state.trolleyZ + state.vz * dt));
+
+    const prevPull = state.cablePull;
+    state.cablePull = Math.max(0.0, Math.min(ANCHOR_Y - LOAD_H - 0.8 + SLING_TAUT_ZONE, state.cablePull + state.vy * dt));
+
+    // 2索鬆緊狀態機
+    const liftY = Math.max(0, state.cablePull - SLING_TAUT_ZONE);
+    if (state.cablePull < SLING_TAUT_ZONE * 0.72) {
+      state.slingState = 'slack';
+      state.tautHoldTimer = 0;
+      state.graceTimer = 0;
+      state.tautViolationDone = false;
+    } else if (liftY <= 0.01) {
+      if (state.slingState === 'slack') {
+        state.slingState = 'grace';
+        state.graceTimer = TAUT_GRACE_SEC;
+        state.tautHoldTimer = 0;
+      } else if (state.slingState === 'grace') {
+        state.graceTimer -= dt;
+        if (state.graceTimer <= 0) state.slingState = 'taut';
+      } else if (state.slingState === 'taut') {
+        if (Math.abs(state.vy) < 0.04) {
+          state.tautHoldTimer += dt;
+          if (state.tautHoldTimer >= TAUT_HOLD_SEC) {
+            state.slingState = 'ok';
+            showToast('2索已拉緊停滿2秒，可安全起吊', true);
+            safeAudioBeep(660, 0.12);
+          }
+        } else {
+          state.tautHoldTimer = 0;
+        }
+      }
+    } else if (liftY > 0.03 && state.slingState !== 'ok' && !state.tautViolationDone) {
+      state.tautViolationDone = true;
+      addPenalty(10, '吊索拉緊後未停滿2秒即起吊', true);
+    }
+
+    // 30cm 安全檢點停頓 (20~40cm 需停 1s)
+    const in30 = liftY >= 0.20 && liftY <= 0.40;
+    const isStopped = Math.abs(state.vy) < 0.05 && Math.abs(state.vx) < 0.05 && Math.abs(state.vz) < 0.05;
+    if (in30 && isStopped) {
+      state.pause30Timer += dt;
+      if (state.pause30Timer >= PAUSE_30CM_SEC) {
+        if (prevPull <= state.cablePull) state.pause30DoneUp = true;
+        else state.pause30DoneDown = true;
+      }
+    } else if (!in30) {
+      if (state.in30ZonePrev) {
+        if (liftY > 0.40 && !state.pause30DoneUp) {
+          addPenalty(5, '起吊通過30cm未停滿1秒');
+          state.pause30DoneUp = true;
+        } else if (liftY < 0.20 && state.pause30DoneUp && !state.pause30DoneDown) {
+          addPenalty(5, '下放通過30cm未停滿1秒');
+          state.pause30DoneDown = true;
+        }
+      }
+      state.pause30Timer = 0;
+    }
+    state.in30ZonePrev = in30;
+
+    // 雙軸阻尼單擺物理
+    const accX = (state.vx - prevVx) / Math.max(dt, 0.001);
+    const accZ = (state.vz - prevVz) / Math.max(dt, 0.001);
+    const effLen = Math.max(1.2, ANCHOR_Y - (liftY + LOAD_H));
+    const g = 9.81;
+    const damp = 0.55;
+    state.vax += (-(g / effLen) * Math.sin(state.ax) - (accX / effLen) * Math.cos(state.ax) - damp * state.vax) * dt;
+    state.vaz += (-(g / effLen) * Math.sin(state.az) - (accZ / effLen) * Math.cos(state.az) - damp * state.vaz) * dt;
+    state.ax += state.vax * dt;
+    state.az += state.vaz * dt;
+
+    // 碰撞冷卻
+    for (const k in state.hitCooldown) {
+      state.hitCooldown[k] = Math.max(0, state.hitCooldown[k] - dt);
+    }
+    const lp = getLoadPos();
+
+    // 碰撞：橫桿
+    CROSSBARS.forEach(b => {
+      const hitX = Math.abs(lp.x - b.x) < (b.w / 2 + LOAD_R);
+      const hitZ = Math.abs(lp.z - b.z) < (b.d / 2 + LOAD_R);
+      const hitY = lp.y < b.h && (lp.y + LOAD_H) > b.h - 0.12;
+      if (hitX && hitZ && hitY && !(state.hitCooldown[b.id] > 0)) {
+        state.hitCooldown[b.id] = 1.2;
+        addPenalty(b.pen, `撞擊${b.id}`);
+      }
+    });
+
+    // 碰撞：C 鐵絲網 (左10 / 右5)
+    FENCES.forEach(f => {
+      const dist = pointToSegDist(lp.x, lp.z, f.x1, f.z1, f.x2, f.z2);
+      if (dist < LOAD_R + 0.05 && lp.y < 1.8 && !(state.hitCooldown[f.id] > 0)) {
+        state.hitCooldown[f.id] = 1.2;
+        addPenalty(f.pen, `碰觸${f.id}`);
+      }
+    });
+
+    // Checkpoint 判定 & A/E 測高分級
+    if (state.cpIndex < CHECKPOINTS.length) {
+      const cp = CHECKPOINTS[state.cpIndex];
+      const d = Math.hypot(lp.x - cp.x, lp.z - cp.z);
+      if (d <= cp.r) {
+        if (cp.id === 'A' && !state.gradedA) {
+          state.gradedA = true;
+          const err = Math.abs(lp.y - A_REF_HEIGHT) * 100;
+          if (err > 20) addPenalty(10, `A點測高偏差 ${err.toFixed(0)}cm (>20cm)`);
+          else if (err > 10) addPenalty(5, `A點測高偏差 ${err.toFixed(0)}cm (10~20cm)`);
+          else showToast(`A點測高合格 (${(lp.y*100).toFixed(0)}cm)`, true);
+        }
+        if (cp.id === 'E' && !state.gradedE) {
+          state.gradedE = true;
+          const err = Math.abs(lp.y - E_REF_HEIGHT) * 100;
+          if (err > 20) addPenalty(10, `E點測高偏差 ${err.toFixed(0)}cm (>20cm)`);
+          else if (err > 10) addPenalty(5, `E點測高偏差 ${err.toFixed(0)}cm (10~20cm)`);
+          else showToast(`E點測高合格 (${(lp.y*100).toFixed(0)}cm)`, true);
+        }
+        if (cp.final) {
+          if (lp.y <= 0.05) {
+            triggerEnd(state.penalties < PENALTY_LIMIT, '抵達終點 S');
+          }
+        } else {
+          state.cpIndex++;
+          renderCpBar();
+          showToast(`通過檢核點 ${cp.id}`, true);
+          safeAudioBeep(520, 0.08);
+        }
+      }
+    }
+
+    // HUD 更新
+    hPen.textContent = `${state.penalties}/${PENALTY_LIMIT}`;
+    hPen.className = 'stat-val ' + (state.penalties >= 10 ? 'bad' : 'ok');
+    hAlt.textContent = `${Math.round(lp.y * 100)}cm`;
+    const swayDeg = Math.hypot(state.ax, state.az) * 180 / Math.PI;
+    hAng.textContent = `${swayDeg.toFixed(1)}°`;
+
+    if (state.slingState === 'slack') {
+      slingBanner.textContent = '吊索：鬆弛（請緩上拉緊）';
+      slingBanner.className = '';
+    } else if (state.slingState === 'grace') {
+      slingBanner.textContent = `拉緊緩衝 ${state.graceTimer.toFixed(2)}s — 請放開緩上`;
+      slingBanner.className = '';
+    } else if (state.slingState === 'taut') {
+      slingBanner.textContent = `吊索已拉緊：請停止 ${Math.max(0, TAUT_HOLD_SEC - state.tautHoldTimer).toFixed(1)}s`;
+      slingBanner.className = '';
+    } else {
+      slingBanner.textContent = '吊索確認完成，可起吊';
+      slingBanner.className = 'taut';
+    }
+  }
+
+  // ===== 純原生 2D Canvas 3D 透視投影引擎 =====
+  function getCamera() {
+    const lp = getLoadPos();
+    if (state.view === 'top') {
+      return {
+        x: 0, y: 24, z: 0.01,
+        tx: 0, ty: 0, tz: 0,
+        fov: 460
+      };
+    }
+    if (state.view === '3d') {
+      return {
+        x: 13.5, y: 11.5, z: 14.5,
+        tx: 0, ty: 1.5, tz: -0.5,
+        fov: 460
+      };
+    }
+    // 人眼等高視角 (站在南側運轉操作通路)
+    const tx = state.lockTarget ? lp.x : state.opX;
+    const ty = state.lockTarget ? Math.max(0.8, lp.y + 0.5) : 1.65;
+    const tz = state.lockTarget ? lp.z : 0;
+    return {
+      x: state.opX, y: 1.65, z: state.opZ,
+      tx, ty, tz,
+      fov: 430
+    };
+  }
+
+  function makeProjector(cam, w, h) {
+    let fx = cam.tx - cam.x, fy = cam.ty - cam.y, fz = cam.tz - cam.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+    // up = (0,1,0) unless looking straight down
+    let ux = 0, uy = 1, uz = 0;
+    if (Math.abs(fy) > 0.96) { uy = 0; uz = -1; }
+    let rx = fy * uz - fz * uy, ry = fz * ux - fx * uz, rz = fx * uy - fy * ux;
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    rx /= rl; ry /= rl; rz /= rl;
+    ux = ry * fz - rz * fy; uy = rz * fx - rx * fz; uz = rx * fy - ry * fx;
+
+    const toCam = (p) => {
+      const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z;
+      return {
+        x: dx * rx + dy * ry + dz * rz,
+        y: dx * ux + dy * uy + dz * uz,
+        z: dx * fx + dy * fy + dz * fz
+      };
+    };
+    const clipPoly = (pts) => {
+      const out = [];
+      const near = 0.25;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const ai = a.z >= near, bi = b.z >= near;
+        if (ai && bi) out.push(b);
+        else if (ai && !bi) {
+          const t = (near - a.z) / (b.z - a.z);
+          out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), z: near });
+        } else if (!ai && bi) {
+          const t = (near - a.z) / (b.z - a.z);
+          out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), z: near });
+          out.push(b);
+        }
+      }
+      return out;
+    };
+    const projPt = (c) => {
+      const s = cam.fov / Math.max(0.25, c.z);
+      return { x: w * 0.5 + c.x * s, y: h * 0.5 - c.y * s, z: c.z };
+    };
+    const drawPoly3D = (worldPts, fill, stroke, lw = 1) => {
+      const clipped = clipPoly(worldPts.map(toCam));
+      if (clipped.length < 3) return;
+      ctx.beginPath();
+      clipped.forEach((p, idx) => {
+        const q = projPt(p);
+        if (idx === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    };
+    const drawLine3D = (a, b, stroke, lw = 1.5, dash = []) => {
+      const clipped = clipPoly([toCam(a), toCam(b)]);
+      if (clipped.length < 2) return;
+      const p1 = projPt(clipped[0]), p2 = projPt(clipped[1]);
+      ctx.save();
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      ctx.restore();
+    };
+    const projectWorld = (p) => {
+      const c = toCam(p);
+      if (c.z < 0.25) return null;
+      return projPt(c);
+    };
+    return { drawPoly3D, drawLine3D, projectWorld, toCam };
+  }
+
+  function render() {
+    const rect = viewport.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width || 360));
+    const h = Math.max(200, Math.floor(rect.height || 360));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+    }
+
+    ctx.fillStyle = '#0d1628';
+    ctx.fillRect(0, 0, w, h);
+
+    const cam = getCamera();
+    const P = makeProjector(cam, w, h);
+    const exam = state.mode === 'exam';
+
+    // Layer 1: 地板 (23m x 13m)
+    P.drawPoly3D([
+      { x: -11.5, y: 0, z: -6.5 },
+      { x:  11.5, y: 0, z: -6.5 },
+      { x:  11.5, y: 0, z:  6.5 },
+      { x: -11.5, y: 0, z:  6.5 }
+    ], '#1f2937', '#475569', 1.5);
+
+    // Layer 2: 綠色運行帶 (寬 2.0m)
+    for (let i = 0; i < TRACK_PTS.length - 1; i++) {
+      const a = TRACK_PTS[i], b = TRACK_PTS[i + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const nx = -dz / l, nz = dx / l;
+      P.drawPoly3D([
+        { x: a.x + nx, y: 0.01, z: a.z + nz },
+        { x: b.x + nx, y: 0.01, z: b.z + nz },
+        { x: b.x - nx, y: 0.01, z: b.z - nz },
+        { x: a.x - nx, y: 0.01, z: a.z - nz }
+      ], '#166534', '#86efac', 0.8);
+      // 中心白線
+      P.drawLine3D({ x: a.x, y: 0.02, z: a.z }, { x: b.x, y: 0.02, z: b.z }, 'rgba(255,255,255,0.75)', 1.2);
+    }
+
+    // Layer 3: S 圓環與 Checkpoint 光環
+    const drawCircleFloor = (cx, cz, r, stroke, lw = 2) => {
+      const segs = 18;
+      for (let i = 0; i < segs; i++) {
+        const t1 = (i / segs) * Math.PI * 2;
+        const t2 = ((i + 1) / segs) * Math.PI * 2;
+        P.drawLine3D(
+          { x: cx + Math.cos(t1) * r, y: 0.03, z: cz + Math.sin(t1) * r },
+          { x: cx + Math.cos(t2) * r, y: 0.03, z: cz + Math.sin(t2) * r },
+          stroke, lw
+        );
+      }
+    };
+    drawCircleFloor(9.0, 0.0, 0.45, '#ffffff', 2.2);
+    if (!exam && state.cpIndex < CHECKPOINTS.length) {
+      const cp = CHECKPOINTS[state.cpIndex];
+      drawCircleFloor(cp.x, cp.z, cp.r * 0.8, '#fde047', 2.5);
+    }
+
+    // Layer 4: 地面方位標註
+    const cardinals = [
+      { t: '北 (N)', x: 0, z: -7.1 },
+      { t: '南 (S) 運轉操作道路', x: 0, z: 7.2 },
+      { t: '東 (E)', x: 12.1, z: 0 },
+      { t: '西 (W)', x: -12.1, z: 0 }
+    ];
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    cardinals.forEach(cd => {
+      const q = P.projectWorld({ x: cd.x, y: 0.2, z: cd.z });
+      if (q) {
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(cd.t, q.x, q.y);
+      }
+    });
+
+    // Layer 5: 障礙物、E 點 2.0m 測高線、天車結構 (高 8.5m)
+    // 天車雙側軌道
+    P.drawLine3D({ x: -11.5, y: RAIL_Y, z: -6.5 }, { x: 11.5, y: RAIL_Y, z: -6.5 }, '#94a3b8', 3);
+    P.drawLine3D({ x: -11.5, y: RAIL_Y, z:  6.5 }, { x: 11.5, y: RAIL_Y, z:  6.5 }, '#94a3b8', 3);
+    // 黃色主樑 (大車 X)
+    P.drawLine3D({ x: state.trolleyX, y: RAIL_Y, z: -6.5 }, { x: state.trolleyX, y: RAIL_Y, z: 6.5 }, '#f59e0b', 5);
+
+    // 橫桿障礙 (B/D/F)
+    CROSSBARS.forEach(b => {
+      if (b.along === 'Z') {
+        P.drawLine3D({ x: b.x, y: 0, z: b.z - 0.75 }, { x: b.x, y: b.h, z: b.z - 0.75 }, '#facc15', 3);
+        P.drawLine3D({ x: b.x, y: 0, z: b.z + 0.75 }, { x: b.x, y: b.h, z: b.z + 0.75 }, '#facc15', 3);
+        P.drawLine3D({ x: b.x, y: b.h, z: b.z - 0.75 }, { x: b.x, y: b.h, z: b.z + 0.75 }, '#ef4444', 4);
+      } else {
+        P.drawLine3D({ x: b.x - 0.75, y: 0, z: b.z }, { x: b.x - 0.75, y: b.h, z: b.z }, '#facc15', 3);
+        P.drawLine3D({ x: b.x + 0.75, y: 0, z: b.z }, { x: b.x + 0.75, y: b.h, z: b.z }, '#facc15', 3);
+        P.drawLine3D({ x: b.x - 0.75, y: b.h, z: b.z }, { x: b.x + 0.75, y: b.h, z: b.z }, '#ef4444', 4);
+      }
+    });
+
+    // A 點 1.0m 基準竿
+    POSTS.forEach(p => {
+      P.drawLine3D({ x: p.x, y: 0, z: p.z }, { x: p.x, y: p.h, z: p.z }, '#fb923c', 4);
+    });
+
+    // E 點 2.0m 高度測定線 (虛線)
+    P.drawLine3D({ x: -4.5, y: 0, z: -4.75 }, { x: -4.5, y: E_REF_HEIGHT, z: -4.75 }, '#38bdf8', 2.5);
+    P.drawLine3D({ x: -4.5, y: 0, z: -3.25 }, { x: -4.5, y: E_REF_HEIGHT, z: -3.25 }, '#38bdf8', 2.5);
+    P.drawLine3D({ x: -4.5, y: E_REF_HEIGHT, z: -4.75 }, { x: -4.5, y: E_REF_HEIGHT, z: -3.25 }, '#38bdf8', 2.5, [6, 4]);
+    if (!exam) {
+      const qe = P.projectWorld({ x: -4.5, y: E_REF_HEIGHT + 0.3, z: -4.0 });
+      if (qe) { ctx.fillStyle = '#7dd3fc'; ctx.fillText('2.0m 基準線', qe.x, qe.y); }
+    }
+
+    // C 點鐵絲網
+    FENCES.forEach(f => {
+      const col = f.side === 'L' ? '#f87171' : '#fde047';
+      P.drawLine3D({ x: f.x1, y: 0, z: f.z1 }, { x: f.x2, y: 0, z: f.z2 }, col, 2);
+      P.drawLine3D({ x: f.x1, y: 1.5, z: f.z1 }, { x: f.x2, y: 1.5, z: f.z2 }, col, 2.5);
+      P.drawLine3D({ x: f.x1, y: 0, z: f.z1 }, { x: f.x1, y: 1.5, z: f.z1 }, col, 2);
+      P.drawLine3D({ x: f.x2, y: 0, z: f.z2 }, { x: f.x2, y: 1.5, z: f.z2 }, col, 2);
+      P.drawLine3D({ x: f.x1, y: 0.75, z: f.z1 }, { x: f.x2, y: 0.75, z: f.z2 }, col, 1.2, [4, 4]);
+    });
+
+    // 鋼索、2 索吊掛與圓筒吊物 (直徑 80cm, 高 70cm)
+    const lp = getLoadPos();
+    const hookY = lp.y + LOAD_H + 0.45 - Math.max(0, SLING_TAUT_ZONE - state.cablePull);
+    // 主鋼索
+    P.drawLine3D({ x: state.trolleyX, y: ANCHOR_Y, z: state.trolleyZ }, { x: lp.x, y: hookY, z: lp.z }, '#e2e8f0', 2);
+    // 2 條吊索 (鬆弛時呈現微彎弧線)
+    const slingCol = state.slingState === 'slack' ? '#f59e0b' : '#22c55e';
+    const sag = state.slingState === 'slack' ? 0.18 : 0.0;
+    const drawSling = (tx, tz) => {
+      const mx = (lp.x + tx) * 0.5, my = (hookY + (lp.y + LOAD_H)) * 0.5 - sag, mz = (lp.z + tz) * 0.5;
+      P.drawLine3D({ x: lp.x, y: hookY, z: lp.z }, { x: mx, y: my, z: mz }, slingCol, 2);
+      P.drawLine3D({ x: mx, y: my, z: mz }, { x: tx, y: lp.y + LOAD_H, z: tz }, slingCol, 2);
+    };
+    drawSling(lp.x - 0.32, lp.z);
+    drawSling(lp.x + 0.32, lp.z);
+
+    // 圓筒地面陰影 & 輔助十字
+    drawCircleFloor(lp.x, lp.z, LOAD_R, 'rgba(0,0,0,0.45)', 3);
+    if (!exam) {
+      P.drawLine3D({ x: lp.x - 0.55, y: 0.03, z: lp.z }, { x: lp.x + 0.55, y: 0.03, z: lp.z }, '#38bdf8', 1.5);
+      P.drawLine3D({ x: lp.x, y: 0.03, z: lp.z - 0.55 }, { x: lp.x, y: 0.03, z: lp.z + 0.55 }, '#38bdf8', 1.5);
+    }
+
+    // 3D 圓筒主體 (底面、側面、頂面)
+    const cylSegs = 12;
+    for (let i = 0; i < cylSegs; i++) {
+      const t1 = (i / cylSegs) * Math.PI * 2;
+      const t2 = ((i + 1) / cylSegs) * Math.PI * 2;
+      const x1 = lp.x + Math.cos(t1) * LOAD_R, z1 = lp.z + Math.sin(t1) * LOAD_R;
+      const x2 = lp.x + Math.cos(t2) * LOAD_R, z2 = lp.z + Math.sin(t2) * LOAD_R;
+      const shade = i % 2 === 0 ? '#0284c7' : '#0369a1';
+      P.drawPoly3D([
+        { x: x1, y: lp.y, z: z1 },
+        { x: x2, y: lp.y, z: z2 },
+        { x: x2, y: lp.y + LOAD_H, z: z2 },
+        { x: x1, y: lp.y + LOAD_H, z: z1 }
+      ], shade, '#7dd3fc', 0.6);
+    }
+    const topPts = [];
+    for (let i = 0; i < cylSegs; i++) {
+      const t = (i / cylSegs) * Math.PI * 2;
+      topPts.push({ x: lp.x + Math.cos(t) * LOAD_R, y: lp.y + LOAD_H, z: lp.z + Math.sin(t) * LOAD_R });
+    }
+    P.drawPoly3D(topPts, '#38bdf8', '#e0f2fe', 1.2);
+
+    // Layer 6: 浮動檢核點標示牌 (無碰撞)
+    const labels = [
+      { t: 'S', x: 9.0, z: 0.0, y: 1.4 },
+      { t: 'A', x: 7.0, z: 4.0, y: 1.6 },
+      { t: 'B', x: 0.0, z: 0.0, y: 2.6 },
+      { t: 'C', x: -6.5, z: 1.5, y: 1.9 },
+      { t: 'D', x: -8.0, z: -1.5, y: 2.8 },
+      { t: 'E', x: -4.5, z: -4.0, y: 2.7 },
+      { t: 'F', x: 3.0, z: -4.0, y: 3.7 },
+      { t: 'G', x: 6.0, z: -2.0, y: 1.4 }
+    ];
+    ctx.font = 'bold 12px sans-serif';
+    labels.forEach(lb => {
+      const q = P.projectWorld({ x: lb.x, y: lb.y, z: lb.z });
+      if (q) {
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.fillRect(q.x - 10, q.y - 10, 20, 18);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(lb.t, q.x, q.y + 3);
+      }
+    });
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    try {
+      updatePhysics(dt);
+      render();
+    } catch (e) {}
+    requestAnimationFrame(loop);
+  }
+
+  renderCpBar();
+  updateModeUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
